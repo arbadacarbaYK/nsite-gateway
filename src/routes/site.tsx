@@ -23,6 +23,7 @@ import { NoBlossomServers } from "../pages/no-blossom-servers.tsx";
 import { PathNotFound } from "../pages/path-not-found.tsx";
 import { SiteNotFound } from "../pages/site-not-found.tsx";
 import { incrementHitCount } from "../services/analytics.ts";
+import { isPagesPubkeyMuted } from "../helpers/gittr-muted-pubkeys.ts";
 import { streamBlob } from "../services/blossom.ts";
 import { getManifest, getUserBlossomServers } from "../services/nostr.ts";
 
@@ -60,6 +61,13 @@ export async function handleSiteRequest(
   const identifier = site.type === "replaceable" ? site.identifier : "";
 
   const manifest = await getManifest(site, 10_000);
+
+  // Covers snapshot hostnames, where the author is not in the DNS label.
+  // Return before path listings or blob streaming.
+  if (manifest && isPagesPubkeyMuted(manifest.pubkey)) {
+    c.header("Cache-Control", "no-store");
+    return c.text("Gone", 410);
+  }
 
   const userServers = manifest
     ? await getUserBlossomServers(manifest.pubkey, 10_000)

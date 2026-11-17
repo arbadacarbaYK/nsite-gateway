@@ -1,4 +1,5 @@
 import type { Context } from "@hono/hono";
+import { isPagesPubkeyMuted } from "../../helpers/gittr-muted-pubkeys.ts";
 import { ingestReplaceableManifest } from "../../services/nostr.ts";
 
 const HEX64 = /^[0-9a-f]{64}$/i;
@@ -24,6 +25,9 @@ export async function statusIngestRoute(c: Context) {
       { ok: false, error: "d must be a NIP-5A name (0–13 chars)" },
       400,
     );
+  }
+  if (isPagesPubkeyMuted(pubkey)) {
+    return c.json({ ok: false, error: "publisher is blocked" }, 410);
   }
 
   const event = await ingestReplaceableManifest(pubkey, identifier, 10_000);

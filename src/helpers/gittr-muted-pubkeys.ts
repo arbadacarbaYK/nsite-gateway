@@ -21,3 +21,14 @@ export function getPagesDirectoryMutedPubkeys(): Set<string> {
   }
   return muted;
 }
+
+/**
+ * True when this publisher must not be served at all.
+ * The mute list used to hide a site from the directory only. The gateway still
+ * fetched that site's blobs and streamed them on *.pages.gittr.space, which is
+ * how a blossom upload ban left an abusive site online.
+ */
+export function isPagesPubkeyMuted(pubkey: string | undefined | null): boolean {
+  if (!pubkey || !/^[0-9a-f]{64}$/i.test(pubkey)) return false;
+  return getPagesDirectoryMutedPubkeys().has(pubkey.toLowerCase());
+}

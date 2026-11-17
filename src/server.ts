@@ -5,6 +5,7 @@ import { NSITE_HOST, ONION_HOST, PUBLIC_DOMAIN } from "./env.ts";
 import { InvalidAddress } from "./pages/invalid-address.tsx";
 import { handleLocalRouter } from "./routes/home.tsx";
 import { handleSiteRequest } from "./routes/site.tsx";
+import { isPagesPubkeyMuted } from "./helpers/gittr-muted-pubkeys.ts";
 import { resolvePubkeyFromHostname } from "./services/dns.ts";
 
 const app = new Hono();
@@ -58,6 +59,15 @@ app.all("*", async (c) => {
   if (!isGatewayRootHost(hostname)) {
     const pointer = await resolvePubkeyFromHostname(hostname);
     if (pointer) {
+      // Stop before any manifest or blob fetch. Snapshot hosts (v…) are
+      // refused inside handleSiteRequest once the event's author is known.
+      if (
+        pointer.type === "replaceable" &&
+        isPagesPubkeyMuted(pointer.pubkey)
+      ) {
+        c.header("Cache-Control", "no-store");
+        return c.text("Gone", 410);
+      }
       return await handleSiteRequest(c, pointer);
     }
 
